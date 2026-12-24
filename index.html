@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>汇率换算</title>
+<meta name="description" content="无广告的汇率换算工具：日元换美元、欧元、英镑、加元、人民币、台币、港币">
+<meta name="theme-color" content="#111418">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<style>
+  :root{
+    --bg:#111418; --surface:#1b1f24; --surface2:#23282e; --text:#f2f4f6; --muted:#9aa4ad;
+    --accent:#e8710a; --border:#2c3238;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f4f5f6; --surface:#ffffff; --surface2:#eceef0; --text:#16191c; --muted:#5f6a72; --border:#dde1e5; }
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body{ margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans CJK SC",sans-serif;
+        background:var(--bg); color:var(--text); }
+  .wrap{ max-width:520px; margin:0 auto; padding:16px 14px 28px; }
+  header{ display:flex; align-items:baseline; justify-content:space-between; margin:4px 2px 12px; }
+  h1{ font-size:19px; margin:0; font-weight:650; }
+  #status{ font-size:12px; color:var(--muted); text-align:right; }
+  #status .off{ color:var(--accent); }
+  .amount-box{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px; }
+  .amount-box label{ font-size:12px; color:var(--muted); display:block; margin-bottom:6px; }
+  .amount-row{ display:flex; align-items:center; gap:10px; }
+  #baseFlag{ font-size:26px; }
+  #baseCode{ font-size:17px; font-weight:650; min-width:44px; }
+  #amount{ flex:1; min-width:0; font-size:26px; font-weight:600; text-align:right;
+           background:var(--surface2); color:var(--text); border:1px solid var(--border);
+           border-radius:10px; padding:8px 10px; }
+  .quick{ display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .quick button{ flex:1; min-width:64px; padding:9px 0; font-size:14px; border-radius:9px;
+                 border:1px solid var(--border); background:var(--surface2); color:var(--text); cursor:pointer; }
+  .quick button:active{ border-color:var(--accent); }
+  ul.rows{ list-style:none; margin:14px 0 0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  ul.rows li{ display:flex; align-items:center; gap:11px; background:var(--surface);
+              border:1px solid var(--border); border-radius:12px; padding:11px 13px; cursor:pointer; }
+  ul.rows li:active{ border-color:var(--accent); }
+  .flag{ font-size:24px; }
+  .meta{ flex:1; min-width:0; }
+  .name{ font-size:15px; font-weight:600; }
+  .unit{ font-size:12px; color:var(--muted); margin-top:2px; }
+  .val{ font-size:18px; font-weight:650; text-align:right; white-space:nowrap; }
+  .actions{ margin-top:16px; display:flex; gap:8px; }
+  .actions button{ flex:1; padding:11px 0; font-size:15px; border-radius:10px; cursor:pointer;
+                   border:1px solid var(--border); background:var(--surface2); color:var(--text); }
+  #refresh{ background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  #managePanel{ margin-top:14px; background:var(--surface); border:1px solid var(--border);
+                border-radius:12px; padding:12px 14px; }
+  #managePanel h2{ font-size:14px; margin:0 0 8px; font-weight:650; }
+  #managePanel .hint{ font-size:12px; color:var(--muted); margin:0 0 10px; }
+  .pick{ display:flex; align-items:center; gap:10px; padding:8px 2px; border-top:1px solid var(--border); cursor:pointer; }
+  .pick:first-of-type{ border-top:none; }
+  .pick input{ width:19px; height:19px; accent-color:var(--accent); }
+  .pick .flag{ font-size:20px; }
+  .pick .nm{ font-size:15px; }
+  #chartPanel{ margin-top:14px; background:var(--surface); border:1px solid var(--border);
+               border-radius:12px; padding:12px 14px; }
+  #chartPanel h2{ font-size:14px; margin:0 0 10px; font-weight:650; }
+  .chart-controls{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .chart-controls select{ font-size:15px; padding:7px 8px; border-radius:8px;
+                          background:var(--surface2); color:var(--text); border:1px solid var(--border); }
+  .chart-controls .arrow{ color:var(--muted); }
+  .ranges{ display:flex; gap:6px; margin-top:10px; }
+  .ranges button{ flex:1; padding:7px 0; font-size:13px; border-radius:8px; cursor:pointer;
+                  border:1px solid var(--border); background:var(--surface2); color:var(--text); }
+  .ranges button.on{ background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  #chartSummary{ font-size:13px; color:var(--muted); margin-top:10px; line-height:1.6; }
+  #chartSummary b{ color:var(--text); font-size:15px; }
+  #chartBox{ margin-top:6px; }
+  #chartBox svg{ width:100%; height:auto; display:block; }
+  .up{ color:#d33; } .down{ color:#1a9e54; }
+  footer{ margin-top:14px; font-size:12px; color:var(--muted); text-align:center; line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>汇率换算</h1>
+    <div id="status">加载中…</div>
+  </header>
+
+  <div class="amount-box">
+    <label>金额（点下面任意一行可以换基准货币）</label>
+    <div class="amount-row">
+      <span id="baseFlag">🇯🇵</span>
+      <span id="baseCode">JPY</span>
+      <input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
+    </div>
+    <div class="quick">
+      <button data-amt="10000">1万</button>
+      <button data-amt="100000">10万</button>
+      <button data-amt="500000">50万</button>
+      <button data-amt="1000000">100万</button>
+      <button data-amt="">清除</button>
+    </div>
+  </div>
+
+  <ul class="rows" id="rows"></ul>
+
+  <div class="actions">
+    <button id="refresh">刷新汇率</button>
+    <button id="manage">管理货币</button>
+  </div>
+
+  <div id="chartPanel">
+    <h2>走势</h2>
+    <div class="chart-controls">
+      <select id="chartFrom"></select>
+      <span class="arrow">→</span>
+      <select id="chartTo"></select>
+    </div>
+    <div class="ranges" id="chartRanges">
+      <button data-days="30">1个月</button>
+      <button data-days="90">3个月</button>
+      <button data-days="365">1年</button>
+      <button data-days="1825">5年</button>
+    </div>
+    <div id="chartSummary">走势加载中…</div>
+    <div id="chartBox"></div>
+  </div>
+
+  <div id="managePanel" hidden>
+    <h2>显示哪些货币</h2>
+    <p class="hint">勾选的会出现在换算列表里，基准货币不能取消。至少保留两种。</p>
+    <div id="pickList"></div>
+  </div>
+
+  <footer id="foot">汇率在打开时自动更新，来自免费公开数据源，约每天更新一次，不是实时行情。</footer>
+</div>
+
+<script>
+"use strict";
+const ALL = [
+  { code:"JPY", name:"日元",     flag:"🇯🇵" },
+  { code:"USD", name:"美元",     flag:"🇺🇸" },
+  { code:"EUR", name:"欧元",     flag:"🇪🇺" },
+  { code:"GBP", name:"英镑",     flag:"🇬🇧" },
+  { code:"CAD", name:"加元",     flag:"🇨🇦" },
+  { code:"CNY", name:"人民币",   flag:"🇨🇳" },
+  { code:"TWD", name:"台币",     flag:"🇹🇼" },
+  { code:"HKD", name:"港币",     flag:"🇭🇰" },
+  { code:"AUD", name:"澳元",     flag:"🇦🇺" },
+  { code:"NZD", name:"新西兰元", flag:"🇳🇿" },
+  { code:"CHF", name:"瑞士法郎", flag:"🇨🇭" },
+  { code:"SGD", name:"新加坡元", flag:"🇸🇬" },
+  { code:"KRW", name:"韩元",     flag:"🇰🇷" },
+  { code:"THB", name:"泰铢",     flag:"🇹🇭" },
+  { code:"VND", name:"越南盾",   flag:"🇻🇳" },
+  { code:"PHP", name:"菲律宾比索", flag:"🇵🇭" },
+  { code:"IDR", name:"印尼盾",   flag:"🇮🇩" },
+  { code:"MYR", name:"马来西亚林吉特", flag:"🇲🇾" },
+  { code:"INR", name:"印度卢比", flag:"🇮🇳" },
+  { code:"SEK", name:"瑞典克朗", flag:"🇸🇪" },
+  { code:"NOK", name:"挪威克朗", flag:"🇳🇴" },
+  { code:"DKK", name:"丹麦克朗", flag:"🇩🇰" },
+  { code:"PLN", name:"波兰兹罗提", flag:"🇵🇱" },
+  { code:"MXN", name:"墨西哥比索", flag:"🇲🇽" },
+  { code:"BRL", name:"巴西雷亚尔", flag:"🇧🇷" },
+  { code:"ZAR", name:"南非兰特", flag:"🇿🇦" },
+  { code:"AED", name:"阿联酋迪拉姆", flag:"🇦🇪" },
+  { code:"TRY", name:"土耳其里拉", flag:"🇹🇷" },
+];
+const BY_CODE = {}; ALL.forEach(c => BY_CODE[c.code] = c);
+const DEFAULT_SELECTED = ["JPY","USD","EUR","GBP","CAD","CNY","TWD","HKD"];
+const LS_KEY = "fx-converter-state-v2";
+let state = { base:"JPY", amount:"", selected:DEFAULT_SELECTED.slice(), rates:null, rateDate:null, source:null,
+              chartFrom:"USD", chartTo:"JPY", chartDays:90 };
+try {
+  const saved = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+  if (saved) state = Object.assign(state, saved);
+} catch(e) {}
+
+const $ = id => document.getElementById(id);
+const rowsEl = $("rows"), amountEl = $("amount"), statusEl = $("status");
+
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+
+function fmt(n, code){
+  if (!isFinite(n)) return "—";
+  const digits = (code === "JPY") ? 0 : (Math.abs(n) >= 1000 ? 2 : 4);
+  return n.toLocaleString("zh-CN", { minimumFractionDigits:0, maximumFractionDigits:digits });
+}
+
+function shownCurrencies(){
+  const list = (state.selected || []).filter(code => BY_CODE[code]);
+  if (!list.includes(state.base)) list.unshift(state.base);
+  return list.map(code => BY_CODE[code]);
+}
+
+function render(){
+  const base = BY_CODE[state.base] || ALL[0];
+  $("baseFlag").textContent = base.flag;
+  $("baseCode").textContent = base.code;
+  if (amountEl.value !== state.amount) amountEl.value = state.amount;
+  const amt = parseFloat(String(state.amount).replace(/,/g,""));
+  rowsEl.innerHTML = "";
+  for (const c of shownCurrencies()){
+    if (c.code === state.base) continue;
+    const li = document.createElement("li");
+    let val = "—", unit = "暂无汇率";
+    if (state.rates && state.rates[state.base] && state.rates[c.code]){
+      const r = state.rates[c.code] / state.rates[state.base]; // 1 base = r target
+      if (isFinite(amt)) val = fmt(amt * r, c.code);
+      unit = "1 " + state.base + " = " + fmt(r, c.code) + " " + c.code;
+    }
+    li.innerHTML = '<span class="flag"></span><div class="meta"><div class="name"></div><div class="unit"></div></div><div class="val"></div>';
+    li.querySelector(".flag").textContent = c.flag;
+    li.querySelector(".name").textContent = c.name + " " + c.code;
+    li.querySelector(".unit").textContent = unit;
+    li.querySelector(".val").textContent = val;
+    li.addEventListener("click", () => {
+      // switch base to this row, converting the amount so the value stays the same
+      if (state.rates && state.rates[state.base] && state.rates[c.code] && isFinite(amt)){
+        const r = state.rates[c.code] / state.rates[state.base];
+        state.amount = String(Math.round(amt * r * 100) / 100);
+      }
+      state.base = c.code; save(); render();
+    });
+    rowsEl.appendChild(li);
+  }
+  if (state.rateDate){
+    statusEl.innerHTML = "汇率日期 " + state.rateDate + (navigator.onLine ? "" : '　<span class="off">当前离线，显示上次汇率</span>');
+  }
+}
+
+async function fetchRates(){
+  statusEl.textContent = "更新中…";
+  // primary: open.er-api.com (free, no key); fallback: Frankfurter (ECB data)
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/JPY");
+    const j = await res.json();
+    if (j && j.result === "success" && j.rates){ applyRates(j.rates, (j.time_last_update_utc || "").slice(0,16), "ExchangeRate-API"); return; }
+    throw new Error("bad primary");
+  } catch(e) {
+    try {
+      const res = await fetch("https://api.frankfurter.dev/v1/latest?base=JPY");
+      const j = await res.json();
+      if (j && j.rates){ const r = Object.assign({}, j.rates, { JPY:1 }); applyRates(r, j.date, "Frankfurter"); return; }
+      throw new Error("bad fallback");
+    } catch(e2) {
+      statusEl.innerHTML = state.rates
+        ? '更新失败，显示上次汇率（' + state.rateDate + '）'
+        : '更新失败，也没有缓存汇率，请联网后刷新';
+    }
+  }
+}
+function applyRates(rates, date, source){
+  state.rates = rates; state.rateDate = date; state.source = source; save(); render();
+}
+
+amountEl.addEventListener("input", () => { state.amount = amountEl.value; save(); render(); });
+document.querySelectorAll(".quick button").forEach(b => {
+  b.addEventListener("click", () => { state.amount = b.dataset.amt; save(); render(); });
+});
+$("refresh").addEventListener("click", fetchRates);
+window.addEventListener("online", render);
+window.addEventListener("offline", render);
+
+const panel = $("managePanel"), pickList = $("pickList");
+function renderPicks(){
+  pickList.innerHTML = "";
+  for (const c of ALL){
+    const label = document.createElement("label");
+    label.className = "pick";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = state.selected.includes(c.code);
+    cb.disabled = (c.code === state.base);
+    cb.addEventListener("change", () => {
+      if (cb.checked){
+        if (!state.selected.includes(c.code)) state.selected.push(c.code);
+      } else {
+        if (state.selected.length <= 2){ cb.checked = true; return; }
+        state.selected = state.selected.filter(x => x !== c.code);
+      }
+      // keep the master list order
+      state.selected.sort((a,b) => ALL.findIndex(x => x.code === a) - ALL.findIndex(x => x.code === b));
+      save(); render();
+    });
+    const fl = document.createElement("span"); fl.className = "flag"; fl.textContent = c.flag;
+    const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = c.name + " " + c.code;
+    label.append(cb, fl, nm);
+    pickList.appendChild(label);
+  }
+}
+$("manage").addEventListener("click", () => {
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) renderPicks();
+});
+
+// ---------- 走势图（历史汇率来自 Frankfurter，按日收盘价） ----------
+const chartFromEl = $("chartFrom"), chartToEl = $("chartTo"),
+      chartSummaryEl = $("chartSummary"), chartBoxEl = $("chartBox");
+for (const c of ALL){
+  chartFromEl.add(new Option(c.flag + " " + c.code, c.code));
+  chartToEl.add(new Option(c.flag + " " + c.code, c.code));
+}
+chartFromEl.value = state.chartFrom; chartToEl.value = state.chartTo;
+document.querySelectorAll("#chartRanges button").forEach(b => {
+  b.classList.toggle("on", Number(b.dataset.days) === state.chartDays);
+  b.addEventListener("click", () => {
+    state.chartDays = Number(b.dataset.days); save();
+    document.querySelectorAll("#chartRanges button").forEach(x => x.classList.toggle("on", x === b));
+    loadChart();
+  });
+});
+chartFromEl.addEventListener("change", () => { state.chartFrom = chartFromEl.value; save(); loadChart(); });
+chartToEl.addEventListener("change", () => { state.chartTo = chartToEl.value; save(); loadChart(); });
+
+function ymd(d){ return d.toISOString().slice(0,10); }
+
+async function loadChart(){
+  const from = state.chartFrom, to = state.chartTo, days = state.chartDays;
+  if (from === to){ chartSummaryEl.textContent = "两种货币选得一样，没有走势可看。"; chartBoxEl.innerHTML = ""; return; }
+  chartSummaryEl.textContent = "走势加载中…";
+  const cacheKey = "fx-chart-" + from + "-" + to + "-" + days;
+  const start = ymd(new Date(Date.now() - days * 86400000));
+  try {
+    const res = await fetch("https://api.frankfurter.dev/v1/" + start + "..?base=" + from + "&symbols=" + to);
+    const j = await res.json();
+    if (!j || !j.rates) throw new Error("no data");
+    const pts = Object.keys(j.rates).sort().map(d => [d, j.rates[d][to]]).filter(p => isFinite(p[1]));
+    if (pts.length < 2) throw new Error("too few");
+    try{ localStorage.setItem(cacheKey, JSON.stringify(pts)); }catch(e){}
+    drawChart(pts, from, to, false);
+  } catch(e) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+      if (cached && cached.length >= 2){ drawChart(cached, from, to, true); return; }
+    } catch(e2) {}
+    chartSummaryEl.textContent = "走势数据暂时拿不到，联网后会自动再试。";
+    chartBoxEl.innerHTML = "";
+  }
+}
+
+function drawChart(pts, from, to, stale){
+  const vals = pts.map(p => p[1]);
+  const first = vals[0], last = vals[vals.length - 1];
+  const min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  const chg = (last - first) / first * 100;
+  const W = 340, H = 150, PL = 4, PR = 46, PT = 10, PB = 16;
+  const iw = W - PL - PR, ih = H - PT - PB;
+  const span = (max - min) || 1;
+  const X = i => PL + iw * i / (vals.length - 1);
+  const Y = v => PT + ih * (1 - (v - min) / span);
+  let d = "";
+  vals.forEach((v, i) => { d += (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1) + " "; });
+  const area = d + "L" + X(vals.length - 1).toFixed(1) + "," + (PT + ih) + " L" + PL + "," + (PT + ih) + " Z";
+  const cls = chg >= 0 ? "up" : "down";
+  const sign = chg >= 0 ? "+" : "";
+  chartSummaryEl.innerHTML =
+    "1 " + from + " = <b>" + fmt(last, to) + "</b> " + to +
+    "　这段时间 <span class=\"" + cls + "\">" + sign + chg.toFixed(2) + "%</span>" +
+    (stale ? "（离线，显示上次的数据）" : "");
+  chartBoxEl.innerHTML =
+    '<svg viewBox="0 0 ' + W + " " + H + '" role="img">' +
+    '<path d="' + area + '" fill="rgba(232,113,10,.15)"></path>' +
+    '<path d="' + d + '" fill="none" stroke="#e8710a" stroke-width="1.8"></path>' +
+    '<circle cx="' + X(vals.length - 1) + '" cy="' + Y(last) + '" r="3" fill="#e8710a"></circle>' +
+    '<text x="' + (W - PR + 5) + '" y="' + (Y(max) + 4) + '" font-size="10" fill="var(--muted)">' + fmt(max, to) + "</text>" +
+    '<text x="' + (W - PR + 5) + '" y="' + (Y(min) + 4) + '" font-size="10" fill="var(--muted)">' + fmt(min, to) + "</text>" +
+    '<text x="' + PL + '" y="' + (H - 3) + '" font-size="10" fill="var(--muted)">' + pts[0][0] + "</text>" +
+    '<text x="' + (PL + iw) + '" y="' + (H - 3) + '" font-size="10" fill="var(--muted)" text-anchor="end">' + pts[pts.length - 1][0] + "</text>" +
+    "</svg>";
+}
+
+render();
+fetchRates();
+loadChart();
+
+if ("serviceWorker" in navigator){
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

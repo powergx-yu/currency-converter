@@ -1,0 +1,1 @@
+{"background_color":"#111418","description":"无广告的汇率换算工具","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"icons/icon.svg","type":"image/svg+xml"},{"purpose":"maskable","sizes":"any","src":"icons/icon.svg","type":"image/svg+xml"}],"lang":"zh-CN","name":"汇率换算","scope":"./","short_name":"汇率","start_url":"./index.html","theme_color":"#111418"}
